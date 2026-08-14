@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fun Touch — Общайся, Играй, Звони</title>
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<script src="https://unpkg.com/three@0.160.0/build/three.module.js"></script>
+<style>
+:root{--bg-dark:#0f0f0f;--bg-panel:#1e1e1e;--bg-input:#2c2c2c;--accent:#ff6b6b;--text-main:#e0e0e0;--text-dim:#888;--msg-sent:#2b5278;--msg-received:#333;--error:#ff4d4d;--success:#4caf50;--warning:#ff9800;--border:#333;--chat-bg:var(--bg-dark)}
+body.theme-light{--bg-dark:#f0f2f5;--bg-panel:#fff;--bg-input:#f0f2f5;--text-main:#111;--text-dim:#666;--msg-sent:#d9fdd3;--msg-received:#fff;--border:#e0e0e0}
+body.theme-amoled{--bg-dark:#000;--bg-panel:#0a0a0a;--bg-input:#111;--text-main:#fff;--text-dim:#777;--msg-sent:#005c4b;--msg-received:#1f1f1f;--border:#1a1a1a}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',sans-serif}
+body{background:var(--bg-dark);color:var(--text-main);height:100vh;display:flex;overflow:hidden;transition:.3s}
+.splash-screen{position:fixed;top:0;left:0;width:100%;height:100%;background:linear-gradient(135deg,#667eea,#764ba2,#f093fb);display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:9999;animation:splashFade .5s ease-out 3s forwards}
+@keyframes splashFade{to{opacity:0;pointer-events:none}}
+.splash-logo{width:120px;height:120px;background:#fff;border-radius:30px;display:flex;align-items:center;justify-content:center;font-size:70px;box-shadow:0 20px 60px rgba(0,0,0,.3);animation:logoPulse 1.5s infinite;margin-bottom:30px}
+@keyframes logoPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.splash-title{font-size:56px;font-weight:800;color:#fff;letter-spacing:2px;text-shadow:0 4px 20px rgba(0,0,0,.3);margin-bottom:10px;animation:titleSlide 1s ease-out}
+@keyframes titleSlide{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.splash-tagline{font-size:18px;color:rgba(255,255,255,.9);letter-spacing:3px;text-transform:uppercase}
+.splash-loader{margin-top:40px;width:200px;height:3px;background:rgba(255,255,255,.2);border-radius:2px;overflow:hidden}
+.splash-loader::after{content:'';display:block;width:40%;height:100%;background:#fff;border-radius:2px;animation:loading 1.5s infinite}
+@keyframes loading{0%{transform:translateX(-100%)}100%{transform:translateX(350%)}}
+.reg-screen{position:fixed;top:0;left:0;width:100%;height:100%;background:linear-gradient(135deg,#667eea,#764ba2);display:none;justify-content:center;align-items:center;z-index:1000}
+.reg-card{background:var(--bg-panel);padding:40px;border-radius:20px;width:400px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.reg-logo{width:70px;height:70px;background:linear-gradient(135deg,#667eea,#764ba2);border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:40px;margin:0 auto 20px}
+.reg-card h2{text-align:center;margin-bottom:5px;font-size:28px;background:linear-gradient(135deg,#667eea,#f093fb);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.reg-card .sub{text-align:center;color:var(--text-dim);margin-bottom:25px;font-size:14px}
+.reg-card label{display:block;margin-bottom:5px;font-size:13px;color:var(--text-dim)}
+.reg-card input{width:100%;padding:12px;margin-bottom:15px;border-radius:8px;border:1px solid var(--border);background:var(--bg-input);color:var(--text-main);font-size:15px;outline:none}
+.reg-card input:focus{border-color:var(--accent)}
+.reg-card button,.btn-primary{width:100%;padding:14px;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;border:none;border-radius:8px;font-size:16px;font-weight:bold;cursor:pointer;transition:.2s}
+.reg-card button:hover,.btn-primary:hover{transform:translateY(-2px);box-shadow:0 5px 20px rgba(102,126,234,.4)}
+.reg-error{color:var(--error);font-size:13px;min-height:18px;margin-bottom:10px}
+.sidebar{width:320px;background:var(--bg-panel);border-right:1px solid var(--border);display:flex;flex-direction:column;transition:.3s}
+.app-brand{display:flex;align-items:center;gap:8px;padding:12px 15px;background:linear-gradient(135deg,rgba(102,126,234,.1),rgba(240,147,251,.1));border-bottom:1px solid var(--border)}
+.brand-logo{width:32px;height:32px;background:linear-gradient(135deg,#667eea,#764ba2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.brand-name{font-weight:800;font-size:18px;background:linear-gradient(135deg,#667eea,#f093fb);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.brand-version{font-size:10px;color:var(--text-dim);margin-left:auto}
+.my-profile{padding:15px;background:var(--bg-input);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.avatar{width:45px;height:45px;border-radius:50%;background:linear-gradient(45deg,#f093fb,#f5576c);display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:18px;color:#fff;flex-shrink:0}
+.prof-info{flex:1;overflow:hidden}
+.prof-name{font-weight:bold;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prof-phone{font-family:monospace;font-size:12px;color:var(--text-dim);margin-top:2px}
+.settings-btn{background:none;border:none;color:var(--text-dim);font-size:20px;cursor:pointer;padding:5px}
+.settings-btn:hover{color:var(--accent)}
+.conn-status{font-size:11px;padding:4px 10px;text-align:center;border-bottom:1px solid var(--border)}
+.conn-online{background:rgba(76,175,80,.15);color:var(--success)}
+.conn-offline{background:rgba(255,77,77,.15);color:var(--error)}
+.conn-connecting{background:rgba(255,152,0,.15);color:var(--warning)}
+.action-buttons{display:flex;gap:6px;padding:10px 15px}
+.action-btn{flex:1;padding:10px 5px;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:bold;font-size:12px;transition:.2s}
+.action-btn:hover{opacity:.85;transform:translateY(-1px)}
+.btn-chats{background:linear-gradient(135deg,#4a90e2,#357abd)}
+.btn-games{background:linear-gradient(135deg,#9c27b0,#7b1fa2)}
+.btn-calls{background:linear-gradient(135deg,#4caf50,#388e3c)}
+.chat-list-header{padding:10px 15px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border)}
+.chat-list-title{font-weight:bold;color:var(--text-dim);font-size:14px;text-transform:uppercase;letter-spacing:1px}
+.add-contact-btn-sm{background:none;border:none;color:var(--accent);font-size:20px;cursor:pointer;padding:5px;border-radius:50%;transition:.2s}
+.add-contact-btn-sm:hover{background:rgba(255,255,255,.1)}
+.chat-list{flex:1;overflow-y:auto}
+.chat-item{padding:15px;border-bottom:1px solid var(--border);cursor:pointer;transition:.2s;position:relative}
+.chat-item:hover,.chat-item.active{background:var(--bg-input)}
+.chat-item-row{display:flex;align-items:center;gap:10px}
+.chat-avatar{width:40px;height:40px;border-radius:50%;background:linear-gradient(45deg,#f093fb,#f5576c);display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:16px;color:#fff;flex-shrink:0;position:relative}
+.online-dot{position:absolute;bottom:0;right:0;width:12px;height:12px;border-radius:50%;border:2px solid var(--bg-panel);background:#888}
+.online-dot.online{background:var(--success)}
+.online-dot.offline{background:#888}
+.chat-item-info{flex:1;overflow:hidden}
+.chat-name{font-weight:bold;margin-bottom:3px}
+.chat-phone{font-size:12px;color:var(--text-dim);margin-bottom:3px}
+.chat-preview{font-size:13px;color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-status-icon{font-size:14px;color:var(--text-dim);margin-left:5px}
+.delete-contact-btn{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--error);font-size:18px;cursor:pointer;opacity:0;transition:.2s;padding:5px}
+.chat-item:hover .delete-contact-btn{opacity:1}
+.delete-contact-btn:hover{background:rgba(255,77,77,.1);border-radius:50%}
+.main-area{flex:1;display:flex;flex-direction:column;background:var(--chat-bg);position:relative;transition:.3s}
+.empty-state{display:flex;justify-content:center;align-items:center;height:100%;color:var(--text-dim);font-size:18px;text-align:center;padding:20px;flex-direction:column}
+.empty-logo{width:100px;height:100px;background:linear-gradient(135deg,#667eea,#764ba2);border-radius:25px;display:flex;align-items:center;justify-content:center;font-size:50px;margin-bottom:20px;box-shadow:0 10px 40px rgba(102,126,234,.3);animation:float 3s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.panel{display:none;flex-direction:column;height:100%}
+.header{padding:15px;background:var(--bg-panel);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.header-name{font-weight:bold;font-size:16px}
+.header-phone{font-size:13px;color:var(--text-dim);margin-top:3px}
+.header-status{font-size:12px;margin-top:3px}
+.header-status.online{color:var(--success)}
+.header-status.offline{color:var(--text-dim)}
+.header-actions{display:flex;gap:10px}
+.header-btn{background:none;border:none;color:var(--accent);font-size:22px;cursor:pointer;padding:5px 10px;border-radius:6px;transition:.2s}
+.header-btn:hover{background:var(--bg-input)}
+.messages{flex:1;padding:20px;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:70%;padding:10px 15px;border-radius:10px;line-height:1.4;position:relative}
+.msg.sent{align-self:flex-end;background:var(--msg-sent);border-bottom-right-radius:2px}
+.msg.received{align-self:flex-start;background:var(--msg-received);border-bottom-left-radius:2px}
+.msg-meta{font-size:10px;color:var(--text-dim);margin-top:4px;display:flex;justify-content:flex-end;gap:5px;align-items:center}
+.msg-delivered{color:var(--success)}
+.msg-failed{color:var(--error)}
+.msg-system{align-self:center;background:rgba(255,255,255,.05);color:var(--text-dim);font-size:12px;padding:6px 12px;border-radius:12px;max-width:90%;text-align:center}
+.input-zone{padding:20px;background:var(--bg-panel);display:flex;gap:10px;align-items:center}
+input[type="text"],input[type="tel"]{flex:1;padding:12px;border-radius:5px;border:1px solid var(--border);background:var(--bg-input);color:var(--text-main);outline:none;font-size:14px}
+input.error{border-color:var(--error);animation:shake .3s}
+.send-btn{padding:0 20px;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;border:none;border-radius:5px;cursor:pointer;height:44px}
+.panel-header{padding:15px;background:var(--bg-panel);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:15px}
+.back-btn{background:none;border:none;color:var(--accent);font-size:24px;cursor:pointer}
+.panel-title{font-weight:bold;font-size:18px}
+.panel-content{flex:1;overflow-y:auto;padding:30px;display:flex;justify-content:center;align-items:flex-start}
+.games-menu{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;max-width:600px;width:100%}
+.game-card{background:var(--bg-panel);border:1px solid var(--border);border-radius:12px;padding:25px;cursor:pointer;transition:.2s;text-align:center}
+.game-card:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:0 5px 20px rgba(0,0,0,.3)}
+.game-icon{font-size:48px;margin-bottom:10px}
+.game-name{font-weight:bold;font-size:18px;margin-bottom:5px}
+.game-desc{font-size:13px;color:var(--text-dim)}
+.game-container{background:var(--bg-panel);border-radius:12px;padding:30px;max-width:500px;width:100%;text-align:center}
+.game-container h2{margin-bottom:20px}
+.game-info{display:flex;justify-content:space-around;margin-bottom:20px;font-size:14px}
+.game-info div{background:var(--bg-input);padding:8px 15px;border-radius:6px}
+.game-btn{padding:10px 20px;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold;margin:5px}
+.ttt-board{display:grid;grid-template-columns:repeat(3,80px);gap:5px;justify-content:center;margin:20px auto}
+.ttt-cell{width:80px;height:80px;background:var(--bg-input);border:2px solid var(--border);border-radius:8px;font-size:36px;font-weight:bold;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.ttt-cell:hover{border-color:var(--accent)}.ttt-cell.x{color:#4a90e2}.ttt-cell.o{color:#f44336}
+.snake-canvas-wrapper{display:flex;justify-content:center;margin:20px 0}
+#snakeCanvas{background:#1a1a1a;border:2px solid var(--border);border-radius:8px}
+body.theme-light #snakeCanvas{background:#f5f5f5}
+.snake-controls{display:grid;grid-template-areas:". up ." "left down right";grid-template-columns:repeat(3,60px);grid-template-rows:repeat(2,60px);gap:5px;justify-content:center;margin:15px 0}
+.snake-ctrl-btn{background:var(--bg-input);border:1px solid var(--border);color:var(--text-main);border-radius:8px;font-size:24px;cursor:pointer}
+.snake-ctrl-btn:hover{background:var(--accent);color:#fff}
+.snake-ctrl-btn.up{grid-area:up}.snake-ctrl-btn.down{grid-area:down}.snake-ctrl-btn.left{grid-area:left}.snake-ctrl-btn.right{grid-area:right}
+.memory-board{display:grid;grid-template-columns:repeat(4,70px);gap:8px;justify-content:center;margin:20px auto}
+.memory-card{width:70px;height:70px;background:var(--accent);border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:32px;transition:.3s}
+.memory-card.flipped{background:var(--bg-input);transform:rotateY(180deg)}
+.memory-card.matched{background:var(--success);cursor:default}
+.memory-card .cf{display:none}.memory-card.flipped .cf,.memory-card.matched .cf{display:block}
+.hangman-word{font-size:32px;letter-spacing:8px;margin:20px 0;font-family:monospace}
+.hangman-letters{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin:20px 0}
+.letter-btn{width:35px;height:35px;background:var(--bg-input);border:1px solid var(--border);color:var(--text-main);border-radius:4px;cursor:pointer;font-weight:bold}
+.letter-btn:hover:not(:disabled){background:var(--accent);color:#fff}
+.letter-btn:disabled{opacity:.3;cursor:not-allowed}
+.letter-btn.correct{background:var(--success);color:#fff}.letter-btn.wrong{background:var(--error);color:#fff}
+.calls-container{max-width:600px;width:100%}
+.calls-bar{display:flex;justify-content:space-between;margin-bottom:20px}
+.call-item{background:var(--bg-panel);border:1px solid var(--border);border-radius:10px;padding:15px;margin-bottom:10px;display:flex;align-items:center;gap:15px}
+.call-icon{width:45px;height:45px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.call-icon.incoming{background:rgba(76,175,80,.2);color:var(--success)}.call-icon.outgoing{background:rgba(74,144,226,.2);color:var(--accent)}.call-icon.missed{background:rgba(255,77,77,.2);color:var(--error)}.call-icon.video{background:rgba(156,39,176,.2);color:#9c27b0}
+.call-info{flex:1}.call-name{font-weight:bold;font-size:15px;margin-bottom:3px}.call-det{font-size:13px;color:var(--text-dim)}
+.call-time{font-size:12px;color:var(--text-dim);text-align:right}
+.call-screen{position:fixed;top:0;left:0;width:100%;height:100%;background:linear-gradient(135deg,#1e3c72,#2a5298,#1e3c72);display:none;flex-direction:column;justify-content:space-between;align-items:center;z-index:2000;color:#fff;padding:40px 20px}
+.call-screen.video-call{background:#000;padding:0}
+.call-status{font-size:16px;opacity:.8;margin-bottom:10px;letter-spacing:1px}
+.call-cname{font-size:32px;font-weight:300;margin-bottom:10px}
+.call-cphone{font-size:14px;opacity:.7;font-family:monospace}
+.call-av{width:150px;height:150px;border-radius:50%;background:linear-gradient(45deg,#f093fb,#f5576c);display:flex;align-items:center;justify-content:center;font-size:60px;font-weight:bold;margin:30px 0;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.call-av.ringing{animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05);box-shadow:0 10px 60px rgba(240,147,251,.6)}}
+.call-timer{font-size:24px;font-family:monospace;margin:20px 0;letter-spacing:2px}
+.call-ctrls{display:flex;gap:25px;margin-bottom:40px;z-index:2}
+.call-ctrl-btn{width:65px;height:65px;border-radius:50%;border:none;cursor:pointer;font-size:26px;display:flex;align-items:center;justify-content:center;transition:.2s;color:#fff}
+.call-ctrl-btn:hover{transform:scale(1.1)}.call-ctrl-btn.active{background:#fff!important;color:#333!important}
+.btn-mute,.btn-speaker,.btn-vtoggle{background:rgba(255,255,255,.2)}
+.btn-end{background:#ff4d4d;width:75px;height:75px;font-size:30px}
+.btn-accept{background:#4caf50;width:75px;height:75px;font-size:30px}
+.btn-decline{background:#ff4d4d;width:75px;height:75px;font-size:30px}
+.video-remote{position:absolute;top:0;left:0;width:100%;height:100%;background:linear-gradient(135deg,#667eea,#764ba2);display:flex;align-items:center;justify-content:center}
+.video-remote-av{width:200px;height:200px;border-radius:50%;background:linear-gradient(45deg,#f093fb,#f5576c);display:flex;align-items:center;justify-content:center;font-size:80px;font-weight:bold}
+.video-local{position:absolute;top:20px;right:20px;width:180px;height:240px;background:#000;border-radius:12px;overflow:hidden;border:2px solid rgba(255,255,255,.3);z-index:10}
+.video-local video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.video-info{position:absolute;top:20px;left:20px;background:rgba(0,0,0,.6);padding:10px 15px;border-radius:8px;z-index:10;backdrop-filter:blur(10px)}
+.video-ctrls{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);display:flex;gap:20px;z-index:10}
+.modal-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.8);display:none;justify-content:center;align-items:center;z-index:100}
+.modal{background:var(--bg-panel);padding:25px;border-radius:10px;width:450px;max-height:85vh;overflow-y:auto}
+.modal h3{margin-bottom:15px}.modal p{font-size:13px;color:var(--text-dim);margin-bottom:15px}
+.modal input{width:100%;margin-bottom:10px;padding:10px;border-radius:5px;border:1px solid var(--border);background:var(--bg-input);color:var(--text-main);outline:none}
+.modal-buttons{display:flex;justify-content:flex-end;gap:10px;margin-top:10px}
+.btn-cancel{background:#444;color:#fff;border:none;padding:8px 15px;border-radius:4px;cursor:pointer}
+.btn-confirm{background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;border:none;padding:8px 15px;border-radius:4px;cursor:pointer}
+.btn-danger{background:var(--error);color:#fff;border:none;padding:10px 15px;border-radius:4px;cursor:pointer;width:100%;margin-top:10px}
+.btn-sim{background:var(--warning);color:#fff;border:none;padding:8px 15px;border-radius:6px;cursor:pointer;font-size:13px}
+.btn-clear{background:var(--error);color:#fff;border:none;padding:8px 15px;border-radius:6px;cursor:pointer;font-size:13px}
+.s-tabs{display:flex;border-bottom:1px solid var(--border);margin-bottom:20px}
+.s-tab{flex:1;padding:10px;text-align:center;cursor:pointer;color:var(--text-dim);border-bottom:2px solid transparent;transition:.2s}
+.s-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.s-tab-content{display:none}.s-tab-content.active{display:block}
+.setting-group{margin-bottom:20px}.setting-label{font-size:13px;color:var(--text-dim);margin-bottom:8px}
+.theme-opts,.color-opts,.bg-opts{display:flex;gap:10px;flex-wrap:wrap}
+.theme-opt{padding:10px 15px;border-radius:6px;cursor:pointer;border:2px solid transparent;background:var(--bg-input);color:var(--text-main);font-size:13px;transition:.2s}
+.theme-opt.sel{border-color:var(--accent)}
+.color-opt{width:40px;height:40px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:.2s}
+.color-opt.sel{box-shadow:0 0 0 2px var(--accent)}
+.bg-opt{width:60px;height:60px;border-radius:8px;cursor:pointer;border:2px solid transparent;transition:.2s}
+.bg-opt.sel{border-color:var(--accent)}
+.about-logo{width:100px;height:100px;background:linear-gradient(135deg,#667eea,#764ba2);border-radius:25px;display:flex;align-items:center;justify-content:center;font-size:55px;margin:0 auto 20px}
+.about-title{font-size:32px;font-weight:800;background:linear-gradient(135deg,#667eea,#f093fb);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:5px;text-align:center}
+.about-ver{color:var(--text-dim);font-size:14px;margin-bottom:20px;text-align:center}
+.about-feats{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin:25px 0}
+.about-feat{background:var(--bg-input);padding:15px;border-radius:10px;text-align:center}
+.about-feat-icon{font-size:32px;margin-bottom:8px}.about-feat-title{font-weight:bold;font-size:14px;margin-bottom:3px}.about-feat-desc{font-size:12px;color:var(--text-dim)}
+.about-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px}
+.about-row:last-child{border-bottom:none}.about-label{color:var(--text-dim)}.about-val{font-weight:bold}
+.pub-guide{background:linear-gradient(135deg,rgba(102,126,234,.1),rgba(240,147,251,.1));border:1px solid var(--accent);border-radius:10px;padding:20px;margin-top:20px;text-align:left}
+.pub-guide h4{color:var(--accent);margin-bottom:10px}
+.pub-steps{list-style:none;counter-reset:step}
+.pub-steps li{counter-increment:step;padding:8px 0 8px 35px;position:relative;font-size:13px;line-height:1.5}
+.pub-steps li::before{content:counter(step);position:absolute;left:0;top:8px;width:24px;height:24px;background:var(--accent);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:12px}
+.pub-steps code{background:var(--bg-dark);padding:2px 6px;border-radius:4px;font-family:monospace;font-size:12px;color:#4ecdc4}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+/* Minecraft Canvas */
+#mcCanvas { width: 100%; height: 400px; border-radius: 8px; border: 1px solid var(--border); }
+.mc-controls { margin-top: 10px; font-size: 12px; color: var(--text-dim); }
+</style>
+</head>
+<body>
+
+<div class="splash-screen" id="splash">
+<div class="splash-logo">🎯</div>
+<div class="splash-title">Fun Touch</div>
+<div class="splash-tagline">Общайся • Играй • Звони</div>
+<div class="splash-loader"></div>
+</div>
+
+<div class="reg-screen" id="regScreen">
+<div class="reg-card">
+<div class="reg-logo">🎯</div>
+<h2>Fun Touch</h2>
+<p class="sub">Создай аккаунт и общайся с друзьями в реальном времени</p>
+<label>Ваше имя</label>
+<input type="text" id="regName" placeholder="Например, Иван" maxlength="30">
+<label>Номер телефона (твой уникальный ID)</label>
+<input type="tel" id="regPhone" placeholder="+7 (999) 123-45-67">
+<div class="reg-error" id="regErr"></div>
+<button onclick="completeReg()">Начать общение</button>
+</div>
+</div>
+
+<div class="sidebar">
+<div class="app-brand"><div class="brand-logo">🎯</div><div class="brand-name">Fun Touch</div><div class="brand-version">v2.3</div></div>
+<div class="my-profile">
+<div class="avatar" id="profAv">?</div>
+<div class="prof-info"><div class="prof-name" id="profName">Имя</div><div class="prof-phone" id="profPhone">+7 ...</div></div>
+<button class="settings-btn" onclick="openSettings()">⚙️</button>
+</div>
+<div class="conn-status conn-connecting" id="connStatus">⏳ Подключение к сети...</div>
+<div class="action-buttons">
+<button class="action-btn btn-chats" onclick="showChats()">💬 Чаты</button>
+<button class="action-btn btn-games" onclick="openGames()">🎮 Игры</button>
+<button class="action-btn btn-calls" onclick="openCalls()">📞 Звонки</button>
+</div>
+<div class="chat-list-header">
+    <span class="chat-list-title">Сообщения</span>
+    <button class="add-contact-btn-sm" onclick="openAdd()" title="Добавить контакт">➕</button>
+</div>
+<div class="chat-list" id="chatList"></div>
+</div>
+
+<div class="main-area">
+<div id="emptyState" class="empty-state">
+<div class="empty-logo">🎯</div>
+<h2 style="margin-bottom:10px">Добро пожаловать в Fun Touch!</h2>
+<p>Добавь друга по номеру телефона и начни общение</p>
+</div>
+<div id="chatPanel" class="panel">
+<div class="header">
+<div>
+<div class="header-name" id="chatHName"></div>
+<div class="header-phone" id="chatHPhone"></div>
+<div class="header-status offline" id="chatHStatus">⚪ Оффлайн</div>
+</div>
+<div class="header-actions">
+<button class="header-btn" onclick="startCall('audio')">📞</button>
+<button class="header-btn" onclick="startCall('video')">📹</button>
+</div>
+</div>
+<div class="messages" id="msgsContainer"></div>
+<div class="input-zone">
+<input type="text" id="msgInput" placeholder="Введите сообщение (без смайликов)..." autocomplete="off">
+<button class="send-btn" onclick="sendMsg()">Отправить</button>
+</div>
+</div>
+<div id="gamesPanel" class="panel">
+<div class="panel-header"><button class="back-btn" onclick="closeGames()">←</button><div class="panel-title" id="gamesTitle">🎮 Игры</div></div>
+<div class="panel-content" id="gamesContent"></div>
+</div>
+<div id="callsPanel" class="panel">
+<div class="panel-header"><button class="back-btn" onclick="closeCalls()">←</button><div class="panel-title">📞 История звонков</div></div>
+<div class="panel-content"><div class="calls-container" id="callsContainer"></div></div>
+</div>
+</div>
+
+<div class="call-screen" id="callScreen"></div>
+
+<div class="modal-overlay" id="addModal">
+<div class="modal">
+<h3>Новый контакт</h3>
+<p>Введите имя и номер телефона друга. Номер — это его уникальный ID в Fun Touch.</p>
+<input type="text" id="newName" placeholder="Имя друга">
+<input type="tel" id="newPhone" placeholder="Номер телефона друга">
+<div class="reg-error" id="addErr"></div>
+<div class="modal-buttons">
+<button class="btn-cancel" onclick="closeAdd()">Отмена</button>
+<button class="btn-confirm" onclick="addContact()">Добавить</button>
+</div>
+</div>
+</div>
+
+<div class="modal-overlay" id="setModal">
+<div class="modal">
+<h3>⚙️ Настройки</h3>
+<div class="s-tabs">
+<div class="s-tab active" onclick="switchTab('profile',event)">Профиль</div>
+<div class="s-tab" onclick="switchTab('appearance',event)">Вид</div>
+<div class="s-tab" onclick="switchTab('account',event)">Аккаунт</div>
+<div class="s-tab" onclick="switchTab('about',event)">О приложении</div>
+</div>
+<div class="s-tab-content active" id="tab-profile">
+<div class="setting-group"><div class="setting-label">Имя</div><input type="text" id="setName" maxlength="30"></div>
+<div class="setting-group"><div class="setting-label">Телефон (нельзя изменить)</div><input type="tel" id="setPhone" disabled style="opacity:.5"></div>
+<button class="btn-confirm" style="width:100%;padding:10px" onclick="saveProf()">Сохранить</button>
+</div>
+<div class="s-tab-content" id="tab-appearance">
+<div class="setting-group"><div class="setting-label">Тема</div><div class="theme-opts"><div class="theme-opt" data-t="dark" onclick="setTheme('dark')">🌙 Тёмная</div><div class="theme-opt" data-t="light" onclick="setTheme('light')">☀️ Светлая</div><div class="theme-opt" data-t="amoled" onclick="setTheme('amoled')">⚫ AMOLED</div></div></div>
+<div class="setting-group"><div class="setting-label">Акцент</div><div class="color-opts"><div class="color-opt" style="background:#ff6b6b" onclick="setAccent('#ff6b6b')"></div><div class="color-opt" style="background:#4a90e2" onclick="setAccent('#4a90e2')"></div><div class="color-opt" style="background:#4caf50" onclick="setAccent('#4caf50')"></div><div class="color-opt" style="background:#9c27b0" onclick="setAccent('#9c27b0')"></div><div class="color-opt" style="background:#f44336" onclick="setAccent('#f44336')"></div><div class="color-opt" style="background:#ff9800" onclick="setAccent('#ff9800')"></div></div></div>
+<div class="setting-group"><div class="setting-label">Фон чата</div><div class="bg-opts"><div class="bg-opt" data-b="default" onclick="setBg('default')" style="background:#0f0f0f"></div><div class="bg-opt" data-b="g1" onclick="setBg('g1')" style="background:linear-gradient(135deg,#667eea,#764ba2)"></div><div class="bg-opt" data-b="g2" onclick="setBg('g2')" style="background:linear-gradient(135deg,#f093fb,#f5576c)"></div><div class="bg-opt" data-b="g3" onclick="setBg('g3')" style="background:linear-gradient(135deg,#4facfe,#00f2fe)"></div><div class="bg-opt" data-b="g4" onclick="setBg('g4')" style="background:linear-gradient(135deg,#43e97b,#38f9d7)"></div></div></div>
+</div>
+<div class="s-tab-content" id="tab-account">
+<p style="font-size:14px;margin-bottom:5px">Имя: <strong id="accName"></strong></p>
+<p style="font-size:14px;margin-bottom:15px">Номер: <strong id="accPhone"></strong></p>
+<button class="btn-danger" onclick="logout()">🚪 Выйти и создать новый аккаунт</button>
+</div>
+<div class="s-tab-content" id="tab-about">
+<div style="text-align:center;padding:20px 0">
+<div class="about-logo">🎯</div>
+<div class="about-title">Fun Touch</div>
+<div class="about-ver">Версия 2.3 • Июль 2026</div>
+<div class="about-feats"><div class="about-feat"><div class="about-feat-icon">💬</div><div class="about-feat-title">P2P Чаты</div><div class="about-feat-desc">Напрямую</div></div><div class="about-feat"><div class="about-feat-icon">🎮</div><div class="about-feat-title">Игры</div><div class="about-feat-desc">6 игр</div></div><div class="about-feat"><div class="about-feat-icon">📞</div><div class="about-feat-title">Звонки</div><div class="about-feat-desc">Аудио+Видео</div></div></div>
+<div style="background:var(--bg-input);padding:15px;border-radius:10px;text-align:left"><div class="about-row"><span class="about-label">Режим</span><span class="about-val">🔗 P2P (PeerJS)</span></div><div class="about-row"><span class="about-label">Платформа</span><span class="about-val">Web</span></div><div class="about-row"><span class="about-label">Лицензия</span><span class="about-val">Бесплатно</span></div></div>
+<div class="pub-guide"><h4>🌐 Как опубликовать</h4><ol class="pub-steps"><li>Зарегистрируйся на <code>github.com</code></li><li>Создай репозиторий <code>fun-touch</code></li><li>Загрузи файл как <code>index.html</code></li><li>Settings → Pages → main branch → Save</li><li>Сайт: <code>https://логин.github.io/fun-touch/</code></li></ol></div>
+</div>
+</div>
+</div>
+</div>
+
+<script type="module">
+import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+
+// ============================================================
+// 🔗 PEERJS — P2P соединение между пользователями
+// ============================================================
+let peer = null;
+const connections = {}; 
+const onlineStatus = {}; 
+
+function initPeer() {
+    if (!user) return;
+    const peerId = 'funtouch_' + user.phone;
+    
+    setConnStatus('connecting');
+    
+    peer = new Peer(peerId, { debug: 1 });
+    
+    peer.on('open', id => {
+        console.log('✅ Подключён к сети с ID:', id);
+        setConnStatus('online');
+        contacts.forEach(c => tryConnect(c.phone));
+    });
+    
+    peer.on('connection', conn => {
+        const remotePhone = conn.metadata && conn.metadata.phone;
+        if (remotePhone) setupConnection(conn, remotePhone);
+    });
+    
+    peer.on('error', err => {
+        console.error('Peer error:', err);
+        if (err.type === 'unavailable-id') {
+            peer = new Peer(peerId + '_' + Math.random().toString(36).substr(2, 5), { debug: 1 });
+            initPeerHandlers();
+        } else {
+            setConnStatus('offline');
+        }
+    });
+    
+    peer.on('disconnected', () => {
+        setConnStatus('offline');
+        setTimeout(() => { if (peer && !peer.destroyed) peer.reconnect(); }, 3000);
+    });
+}
+
+function initPeerHandlers() {
+    peer.on('open', () => {
+        setConnStatus('online');
+        contacts.forEach(c => tryConnect(c.phone));
+    });
+    peer.on('connection', conn => {
+        const remotePhone = conn.metadata && conn.metadata.phone;
+        if (remotePhone) setupConnection(conn, remotePhone);
+    });
+}
+
+function tryConnect(phone) {
+    if (connections[phone] && connections[phone].open) return;
+    if (!peer || peer.destroyed) return;
+    
+    const peerId = 'funtouch_' + phone;
+    const conn = peer.connect(peerId, { 
+        reliable: true,
+        metadata: { phone: user.phone, name: user.name }
+    });
+    
+    conn.on('open', () => setupConnection(conn, phone));
+    conn.on('error', () => setContactOnline(phone, false));
+}
+
+function setupConnection(conn, phone) {
+    connections[phone] = conn;
+    setContactOnline(phone, true);
+    
+    conn.on('data', data => handleMessage(phone, data));
+    
+    conn.on('close', () => {
+        setContactOnline(phone, false);
+        delete connections[phone];
+        setTimeout(() => tryConnect(phone), 5000);
+    });
+    
+    conn.on('error', () => setContactOnline(phone, false));
+}
+
+function setContactOnline(phone, online) {
+    onlineStatus[phone] = online;
+    renderChatList();
+    if (activeChat === phone) {
+        const statusEl = document.getElementById('chatHStatus');
+        if (statusEl) {
+            statusEl.className = 'header-status ' + (online ? 'online' : 'offline');
+            statusEl.innerText = online ? '🟢 В сети' : '⚪ Оффлайн';
+        }
+    }
+}
+
+function setConnStatus(status) {
+    const el = document.getElementById('connStatus');
+    if (status === 'online') {
+        el.className = 'conn-status conn-online';
+        el.innerText = '🟢 В сети (P2P)';
+    } else if (status === 'connecting') {
+        el.className = 'conn-status conn-connecting';
+        el.innerText = '⏳ Подключение к сети...';
+    } else {
+        el.className = 'conn-status conn-offline';
+        el.innerText = '❌ Нет соединения';
+    }
+}
+
+// ============================================================
+// UTILS
+// ============================================================
+const norm = p => p.replace(/\D/g,'');
+const fmt = d => d.length===11&&(d[0]==='7'||d[0]==='8') ? `+${d[0]} (${d.substr(1,3)}) ${d.substr(4,3)}-${d.substr(7,2)}-${d.substr(9,2)}` : '+'+d;
+const hasEmoji = s => /(\u00a9|\u00ae|[\u2000-\u3300]|\ud83c[\ud000-\udfff]|\ud83d[\ud000-\udfff]|\ud83e[\ud000-\udfff])/gi.test(s);
+const fmtDur = s => Math.floor(s/60).toString().padStart(2,'0')+':'+(s%60).toString().padStart(2,'0');
+const fmtTime = t => { const d=new Date(t),n=new Date(),tm=d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}); return d.toDateString()===n.toDateString()?`Сегодня, ${tm}`:tm; };
+
+// ============================================================
+// AUDIO
+// ============================================================
+let actx=null,ringInt=null;
+const initA=()=>{if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)()};
+const tone=(f,d,t='sine')=>{initA();const o=actx.createOscillator(),g=actx.createGain();o.type=t;o.frequency.setValueAtTime(f,actx.currentTime);g.gain.setValueAtTime(.15,actx.currentTime);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+d);o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+d)};
+const startRing=()=>{stopRing();const r=()=>{tone(440,.4);setTimeout(()=>tone(480,.4),400)};r();ringInt=setInterval(r,2000)};
+const stopRing=()=>{if(ringInt){clearInterval(ringInt);ringInt=null}};
+const sndEnd=()=>{tone(300,.3);setTimeout(()=>tone(200,.3),200)};
+const sndConn=()=>{tone(600,.15);setTimeout(()=>tone(800,.15),150)};
+const sndMsg=()=>{tone(880,.1);setTimeout(()=>tone(1100,.1),100)};
+
+// ============================================================
+// PROFILE
+// ============================================================
+let user=JSON.parse(localStorage.getItem('ft_user'));
+const checkReg=()=>{if(!user||!user.name||!user.phone){document.getElementById('regScreen').style.display='flex';return false}document.getElementById('regScreen').style.display='none';updProf();return true};
+const updProf=()=>{document.getElementById('profName').innerText=user.name;document.getElementById('profPhone').innerText=fmt(user.phone);document.getElementById('profAv').innerText=user.name[0].toUpperCase()};
+
+function completeReg(){
+    const name=document.getElementById('regName').value.trim(),ph=norm(document.getElementById('regPhone').value),err=document.getElementById('regErr');
+    if(!name||name.length<2){err.innerText="❌ Имя слишком короткое";return}
+    if(!ph||ph.length<10){err.innerText="❌ Некорректный номер";return}
+    user={name,phone:ph};
+    localStorage.setItem('ft_user',JSON.stringify(user));
+    document.getElementById('regScreen').style.display='none';
+    updProf();
+    renderChatList();
+    initPeer(); 
+}
+
+// ============================================================
+// APPEARANCE
+// ============================================================
+let app=JSON.parse(localStorage.getItem('ft_app'))||{theme:'dark',accent:'#ff6b6b',bg:'default'};
+function applyApp(){
+    document.body.className='';if(app.theme!=='dark')document.body.classList.add('theme-'+app.theme);
+    document.documentElement.style.setProperty('--accent',app.accent);
+    const bgs={default:'var(--bg-dark)',g1:'linear-gradient(135deg,#667eea,#764ba2)',g2:'linear-gradient(135deg,#f093fb,#f5576c)',g3:'linear-gradient(135deg,#4facfe,#00f2fe)',g4:'linear-gradient(135deg,#43e97b,#38f9d7)'};
+    document.querySelector('.main-area').style.background=bgs[app.bg];
+    document.querySelectorAll('.theme-opt').forEach(e=>e.classList.toggle('sel',e.dataset.t===app.theme));
+    document.querySelectorAll('.bg-opt').forEach(e=>e.classList.toggle('sel',e.dataset.b===app.bg));
+}
+const setTheme=t=>{app.theme=t;localStorage.setItem('ft_app',JSON.stringify(app));applyApp()};
+const setAccent=c=>{app.accent=c;localStorage.setItem('ft_app',JSON.stringify(app));applyApp()};
+const setBg=b=>{app.bg=b;localStorage.setItem('ft_app',JSON.stringify(app));applyApp()};
+
+// ============================================================
+// SETTINGS
+// ============================================================
+function openSettings(){document.getElementById('setName').value=user.name;document.getElementById('setPhone').value=fmt(user.phone);document.getElementById('accName').innerText=user.name;document.getElementById('accPhone').innerText=fmt(user.phone);applyApp();document.getElementById('setModal').style.display='flex'}
+function closeSettings(){document.getElementById('setModal').style.display='none'}
+function switchTab(n,e){document.querySelectorAll('.s-tab').forEach(t=>t.classList.remove('active'));document.querySelectorAll('.s-tab-content').forEach(t=>t.classList.remove('active'));e.target.classList.add('active');document.getElementById('tab-'+n).classList.add('active')}
+function saveProf(){
+    const n=document.getElementById('setName').value.trim();
+    if(!n||n.length<2)return alert("❌ Имя слишком короткое");
+    user.name=n;
+    localStorage.setItem('ft_user',JSON.stringify(user));
+    updProf();closeSettings();alert("✅ Сохранено!");
+}
+function logout(){
+    if(!confirm("Выйти? Контакты сохранятся."))return;
+    if(peer)peer.destroy();
+    localStorage.removeItem('ft_user');user=null;closeSettings();
+    document.getElementById('regName').value='';document.getElementById('regPhone').value='';
+    document.getElementById('regScreen').style.display='flex';hideAll();
+    document.getElementById('emptyState').style.display='flex';
+}
+
+// ============================================================
+// CONTACTS & MESSAGES (P2P)
+// ============================================================
+let contacts=JSON.parse(localStorage.getItem('ft_contacts'))||[];
+let activeChat=null;
+
+function saveContacts(){localStorage.setItem('ft_contacts',JSON.stringify(contacts))}
+
+function renderChatList(){
+    const list=document.getElementById('chatList');list.innerHTML='';
+    contacts.forEach(c=>{
+        const div=document.createElement('div');
+        div.className='chat-item'+(activeChat===c.phone?' active':'');
+        
+        // Кнопка удаления
+        const delBtn = document.createElement('button');
+        delBtn.className = 'delete-contact-btn';
+        delBtn.innerHTML = '🗑️';
+        delBtn.title = 'Удалить контакт';
+        delBtn.onclick = (e) => { e.stopPropagation(); deleteContact(c.phone); };
+        
+        const row = document.createElement('div');
+        row.className = 'chat-item-row';
+        
+        const isOnline=onlineStatus[c.phone];
+        const statusIcon=c.lastStatus==='failed'?'<span class="chat-status-icon" title="Не доставлено">✗</span>':
+                         c.lastStatus==='sent'?'<span class="chat-status-icon" title="Отправлено">✓</span>':'';
+        
+        row.innerHTML = `
+            <div class="chat-avatar">
+                ${c.name[0].toUpperCase()}
+                <div class="online-dot ${isOnline?'online':'offline'}"></div>
+            </div>
+            <div class="chat-item-info">
+                <div class="chat-name">${c.name}</div>
+                <div class="chat-phone">${fmt(c.phone)}</div>
+                <div class="chat-preview">${c.lastMsg||'Нет сообщений'}${statusIcon}</div>
+            </div>
+        `;
+        
+        div.appendChild(row);
+        div.appendChild(delBtn);
+        div.onclick = () => openChat(c.phone);
+        
+        list.appendChild(div);
+    });
+}
+
+function deleteContact(phone) {
+    if(!confirm("Вы уверены, что хотите удалить этот контакт и всю историю переписки?")) return;
+    contacts = contacts.filter(c => c.phone !== phone);
+    saveContacts();
+    if(activeChat === phone) {
+        activeChat = null;
+        hideAll();
+        document.getElementById('emptyState').style.display = 'flex';
+    }
+    renderChatList();
+}
+
+function hideAll(){['chatPanel','gamesPanel','callsPanel'].forEach(id=>document.getElementById(id).style.display='none')}
+
+function showChats(){stopSnake();hideAll();if(activeChat)openChat(activeChat);else document.getElementById('emptyState').style.display='flex'}
+
+function openChat(phone){
+    stopSnake();activeChat=phone;
+    const c=contacts.find(x=>x.phone===phone);
+    document.getElementById('emptyState').style.display='none';
+    hideAll();document.getElementById('chatPanel').style.display='flex';
+    document.getElementById('chatHName').innerText=c.name;
+    document.getElementById('chatHPhone').innerText=fmt(c.phone);
+    
+    const isOnline=onlineStatus[phone];
+    const statusEl=document.getElementById('chatHStatus');
+    statusEl.className='header-status '+(isOnline?'online':'offline');
+    statusEl.innerText=isOnline?'🟢 В сети':'⚪ Оффлайн';
+    
+    renderChatList();
+    renderMessages();
+    tryConnect(phone);
+    setTimeout(()=>document.getElementById('msgInput').focus(),100);
+}
+
+function renderMessages(){
+    const container=document.getElementById('msgsContainer');
+    container.innerHTML='';
+    const c=contacts.find(x=>x.phone===activeChat);
+    if(!c||!c.messages)return;
+    
+    c.messages.forEach(m=>{
+        if(m.type==='system'){
+            const div=document.createElement('div');
+            div.className='msg msg-system';
+            div.innerText=m.text;
+            container.appendChild(div);
+        } else {
+            const div=document.createElement('div');
+            div.className='msg '+(m.sender===user.phone?'sent':'received');
+            div.innerHTML=`${escapeHtml(m.text)}<div class="msg-meta">${new Date(m.timestamp).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}${m.sender===user.phone?`<span class="${m.status==='delivered'?'msg-delivered':m.status==='failed'?'msg-failed':''}">${m.status==='delivered'?'✓✓':m.status==='failed'?'✗':'✓'}</span>`:''}</div>`;
+            container.appendChild(div);
+        }
+    });
+    container.scrollTop=container.scrollHeight;
+}
+
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+function sendMsg(){
+    const input=document.getElementById('msgInput'),text=input.value.trim();
+    if(!text||!activeChat)return;
+    if(hasEmoji(text)){input.classList.add('error');setTimeout(()=>input.classList.remove('error'),500);alert("❌ Смайлики запрещены!");return}
+    
+    const c=contacts.find(x=>x.phone===activeChat);
+    const msg={
+        type:'message',
+        id:Date.now()+'_'+Math.random().toString(36).substr(2,5),
+        sender:user.phone,
+        text:text,
+        timestamp:Date.now(),
+        status:'sending'
+    };
+    
+    if(!c.messages)c.messages=[];
+    c.messages.push(msg);
+    c.lastMsg=text;
+    c.lastStatus='sent';
+    saveContacts();
+    renderMessages();
+    renderChatList();
+    input.value='';
+    
+    const conn=connections[activeChat];
+    if(conn&&conn.open){
+        conn.send(msg);
+        msg.status='sent';
+    } else {
+        msg.status='failed';
+        c.messages.push({type:'system',text:'⚠️ Собеседник не в сети. Сообщение не доставлено.',timestamp:Date.now()});
+        c.lastStatus='failed';
+        saveContacts();
+        renderMessages();
+        renderChatList();
+    }
+    saveContacts();
+    renderMessages();
+}
+
+function handleMessage(fromPhone, data) {
+    const c=contacts.find(x=>x.phone===fromPhone);
+    if(!c)return;
+    
+    if(data.type==='message'){
+        if(!c.messages)c.messages=[];
+        if(c.messages.some(m=>m.id===data.id))return;
+        
+        c.messages.push(data);
+        c.lastMsg=data.text;
+        saveContacts();
+        
+        const conn=connections[fromPhone];
+        if(conn&&conn.open) conn.send({type:'ack',msgId:data.id});
+        
+        if(activeChat===fromPhone){
+            renderMessages();
+        } else {
+            sndMsg(); 
+        }
+        renderChatList();
+        
+    } else if(data.type==='ack'){
+        const c=contacts.find(x=>x.phone===activeChat)||contacts.find(x=>x.messages&&x.messages.some(m=>m.id===data.msgId));
+        if(c&&c.messages){
+            const msg=c.messages.find(m=>m.id===data.msgId);
+            if(msg){
+                msg.status='delivered';
+                saveContacts();
+                if(activeChat===c.phone)renderMessages();
+                renderChatList();
+            }
+        }
+    } else if(data.type==='ping'){
+        const conn=connections[fromPhone];
+        if(conn&&conn.open)conn.send({type:'pong'});
+    }
+}
+
+function openAdd(){document.getElementById('addModal').style.display='flex';document.getElementById('newName').value='';document.getElementById('newPhone').value='';document.getElementById('addErr').innerText=''}
+function closeAdd(){document.getElementById('addModal').style.display='none'}
+
+function addContact(){
+    const name=document.getElementById('newName').value.trim(),ph=norm(document.getElementById('newPhone').value),err=document.getElementById('addErr');
+    if(!name){err.innerText="❌ Введите имя!";return}
+    if(!ph||ph.length<10){err.innerText="❌ Номер слишком короткий!";return}
+    if(ph===user.phone){err.innerText="❌ Нельзя добавить себя!";return}
+    if(contacts.find(c=>c.phone===ph)){err.innerText="❌ Уже добавлен!";return}
+    
+    contacts.push({phone:ph,name,messages:[],lastMsg:'',lastStatus:''});
+    saveContacts();
+    closeAdd();
+    openChat(ph);
+    tryConnect(ph);
+}
+
+setInterval(()=>{
+    contacts.forEach(c=>{
+        const conn=connections[c.phone];
+        if(conn&&conn.open){
+            try{conn.send({type:'ping'})}catch(e){}
+        }
+    });
+},30000);
+
+// ============================================================
+// CALLS
+// ============================================================
+let callHist=JSON.parse(localStorage.getItem('ft_calls'))||[];
+let curCall=null,callTInt=null,callStart=0,callDur=0,localStr=null,isMuted=false;
+
+function openCalls(){stopSnake();document.getElementById('emptyState').style.display='none';hideAll();document.getElementById('callsPanel').style.display='flex';renderCalls()}
+function closeCalls(){hideAll();document.getElementById('emptyState').style.display='flex'}
+
+function renderCalls(){
+    const c=document.getElementById('callsContainer');
+    if(!callHist.length){c.innerHTML='<div style="text-align:center;padding:60px 20px;color:var(--text-dim)"><div style="font-size:64px;opacity:.5;margin-bottom:15px">📞</div><h3>История пуста</h3><button class="btn-sim" style="margin-top:20px" onclick="simCall()">📲 Симулировать входящий</button></div>';return}
+    const icons={incoming:'📲',outgoing:'📱',missed:'❌','incoming-video':'📹','outgoing-video':'🎥'};
+    const types={incoming:'Входящий',outgoing:'Исходящий',missed:'Пропущенный','incoming-video':'Видео вх.','outgoing-video':'Видео исх.'};
+    c.innerHTML=`<div class="calls-bar"><button class="btn-sim" onclick="simCall()">📲 Симулировать</button><button class="btn-clear" onclick="clearCalls()">🗑️ Очистить</button></div>`+callHist.map(call=>{
+        const ct=contacts.find(x=>x.phone===call.phone);const nm=ct?ct.name:call.phone;
+        const cls=call.type.includes('missed')?'missed':call.type.includes('video')?'video':call.type.includes('incoming')?'incoming':'outgoing';
+        return `<div class="call-item"><div class="call-icon ${cls}">${icons[call.type]||'📞'}</div><div class="call-info"><div class="call-name">${nm}</div><div class="call-det">${types[call.type]||'Звонок'}${call.duration?' • '+fmtDur(call.duration):''}</div></div><div class="call-time">${fmtTime(call.ts)}</div></div>`;
+    }).join('');
+}
+function clearCalls(){if(!confirm('Очистить?'))return;callHist=[];localStorage.setItem('ft_calls',JSON.stringify(callHist));renderCalls()}
+
+function startCall(type,phone){
+    const ph=phone||activeChat;if(!ph)return;const ct=contacts.find(x=>x.phone===ph);if(!ct)return;
+    curCall={type,phone:ph,contact:ct,status:'calling'};showCallScr();startRing();
+    setTimeout(()=>{if(curCall&&curCall.status==='calling')connCall()},3000+Math.random()*3000);
+}
+
+function showCallScr(){
+    const s=document.getElementById('callScreen'),ct=curCall.contact;
+    if(curCall.type==='video'){s.classList.add('video-call');s.innerHTML=`<div class="video-remote"><div class="video-remote-av">${ct.name[0]}</div></div><div class="video-local" id="vLocal"><div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#333;color:#fff;font-size:40px">📷</div></div><div class="video-info"><div class="call-cname" style="font-size:18px;margin:0">${ct.name}</div><div class="call-status" id="cStatus">Вызов...</div><div class="call-timer" id="cTimer" style="display:none;font-size:14px;margin:5px 0 0">00:00</div></div><div class="video-ctrls"><button class="call-ctrl-btn btn-mute" onclick="togMute()">🎤</button><button class="call-ctrl-btn btn-vtoggle" onclick="togVideo()">📹</button><button class="call-ctrl-btn btn-end" onclick="endCall()">📞</button><button class="call-ctrl-btn btn-speaker" onclick="togSpk()">🔊</button></div>`;startCam();}
+    else{s.classList.remove('video-call');s.innerHTML=`<div style="text-align:center;margin-top:40px;z-index:2"><div class="call-status" id="cStatus">Вызов...</div><div class="call-av ringing" id="cAv">${ct.name[0]}</div><div class="call-cname">${ct.name}</div><div class="call-cphone">${fmt(ct.phone)}</div><div class="call-timer" id="cTimer" style="display:none">00:00</div></div><div class="call-ctrls"><button class="call-ctrl-btn btn-mute" onclick="togMute()">🎤</button><button class="call-ctrl-btn btn-end" onclick="endCall()">📞</button><button class="call-ctrl-btn btn-speaker" onclick="togSpk()">🔊</button></div>`}
+    s.style.display='flex';
+}
+async function startCam(){try{localStr=await navigator.mediaDevices.getUserMedia({video:true,audio:false});const v=document.createElement('video');v.autoplay=true;v.muted=true;v.srcObject=localStr;const c=document.getElementById('vLocal');if(c){c.innerHTML='';c.appendChild(v)}}catch(e){}}
+function connCall(){if(!curCall)return;curCall.status='connected';stopRing();sndConn();const st=document.getElementById('cStatus'),tm=document.getElementById('cTimer'),av=document.getElementById('cAv');if(st)st.innerText='Соединено';if(tm)tm.style.display='block';if(av)av.classList.remove('ringing');callStart=Date.now();callDur=0;callTInt=setInterval(()=>{callDur=Math.floor((Date.now()-callStart)/1000);const t=document.getElementById('cTimer');if(t)t.innerText=fmtDur(callDur)},1000)}
+function endCall(){if(!curCall)return;stopRing();if(localStr){localStr.getTracks().forEach(t=>t.stop());localStr=null}if(callTInt){clearInterval(callTInt);callTInt=null}sndEnd();callHist.unshift({phone:curCall.phone,type:curCall.status==='connected'?(curCall.type==='video'?'outgoing-video':'outgoing'):'missed',ts:Date.now(),duration:callDur});if(callHist.length>50)callHist=callHist.slice(0,50);localStorage.setItem('ft_calls',JSON.stringify(callHist));document.getElementById('callScreen').style.display='none';document.getElementById('callScreen').classList.remove('video-call');curCall=null;callDur=0;if(document.getElementById('callsPanel').style.display==='flex')renderCalls()}
+function togMute(){isMuted=!isMuted;const b=document.querySelector('.btn-mute');if(b){b.classList.toggle('active',isMuted);b.innerText=isMuted?'🔇':'🎤'}}
+function togSpk(){const b=document.querySelector('.btn-speaker');if(b)b.classList.toggle('active')}
+function togVideo(){if(localStr){const t=localStr.getVideoTracks()[0];if(t){t.enabled=!t.enabled;const b=document.querySelector('.btn-vtoggle');if(b){b.classList.toggle('active',!t.enabled);b.innerText=t.enabled?'📹':'📷'}}}}
+function simCall(){if(!contacts.length)return alert("Добавьте контакт!");const c=contacts[Math.floor(Math.random()*contacts.length)];curCall={type:Math.random()>.5?'video':'audio',phone:c.phone,contact:c,status:'ringing',isIn:true};
+    const s=document.getElementById('callScreen');
+    if(curCall.type==='video'){s.classList.add('video-call');s.innerHTML=`<div class="video-remote"><div class="video-remote-av">${c.name[0]}</div></div><div class="video-info"><div class="call-status">Входящий видеозвонок</div><div class="call-cname" style="font-size:18px;margin:0">${c.name}</div></div><div class="video-ctrls"><button class="call-ctrl-btn btn-decline" onclick="declCall()">📵</button><button class="call-ctrl-btn btn-accept" onclick="accCall()">📹</button></div>`}
+    else{s.classList.remove('video-call');s.innerHTML=`<div style="text-align:center;margin-top:40px"><div class="call-status">Входящий звонок</div><div class="call-av ringing">${c.name[0]}</div><div class="call-cname">${c.name}</div><div class="call-cphone">${fmt(c.phone)}</div></div><div class="call-ctrls"><button class="call-ctrl-btn btn-decline" onclick="declCall()">📵</button><button class="call-ctrl-btn btn-accept" onclick="accCall()">📞</button></div>`}
+    s.style.display='flex';startRing();
+}
+function accCall(){if(!curCall)return;stopRing();curCall.status='calling';curCall.isIn=false;showCallScr();sndConn();setTimeout(connCall,500)}
+function declCall(){if(!curCall)return;stopRing();sndEnd();callHist.unshift({phone:curCall.phone,type:'missed',ts:Date.now(),duration:0});localStorage.setItem('ft_calls',JSON.stringify(callHist));document.getElementById('callScreen').style.display='none';curCall=null;if(document.getElementById('callsPanel').style.display==='flex')renderCalls()}
+
+// ============================================================
+// GAMES
+// ============================================================
+let gRec=JSON.parse(localStorage.getItem('ft_games'))||{};
+function openGames(){stopSnake();document.getElementById('emptyState').style.display='none';hideAll();document.getElementById('gamesPanel').style.display='flex';document.getElementById('gamesTitle').innerText='🎮 Игры';renderGMenu()}
+function closeGames(){stopSnake();hideAll();document.getElementById('emptyState').style.display='flex'}
+function renderGMenu(){const c=document.getElementById('gamesContent'),g=[{id:'ttt',i:'⭕',n:'Крестики-нолики',d:'Сразись с ИИ'},{id:'snake',i:'🐍',n:'Змейка',d:'Собирай яблоки'},{id:'memory',i:'🃏',n:'Memory',d:'Найди пары'},{id:'hangman',i:'🎯',n:'Виселица',d:'Угадай слово'},{id:'tanks',i:'🚜',n:'Танчики',d:'Аркадный бой'},{id:'minecraft',i:'🧱',n:'Майнкрафт',d:'3D Песочница'}];c.innerHTML='<div class="games-menu">'+g.map(x=>`<div class="game-card" onclick="startG('${x.id}')"><div class="game-icon">${x.i}</div><div class="game-name">${x.n}</div><div class="game-desc">${x.d}</div></div>`).join('')+'</div>'}
+function startG(id){document.getElementById('gamesTitle').innerText='🎮 '+{ttt:'Крестики-нолики',snake:'Змейка',memory:'Memory',hangman:'Виселица',tanks:'Танчики',minecraft:'Майнкрафт'}[id];({ttt:initTTT,snake:initSnake,memory:initMemory,hangman:initHang,tanks:initTanks,minecraft:initMinecraft})[id]()}
+
+// TTT
+let tB,tGO,tCP;
+function initTTT(){tB=Array(9).fill('');tGO=false;tCP='X';rTTT()}
+function rTTT(s='Твой ход (X)'){document.getElementById('gamesContent').innerHTML=`<div class="game-container"><h2>⭕ Крестики-нолики</h2><div class="ttt-board">${tB.map((v,i)=>`<div class="ttt-cell ${v.toLowerCase()}" onclick="tM(${i})">${v}</div>`).join('')}</div><div style="margin:15px 0;min-height:24px">${s}</div><button class="game-btn" onclick="initTTT()">🔄 Заново</button><button class="game-btn" onclick="renderGMenu()" style="background:#666">← Назад</button></div>`}
+function tM(i){if(tB[i]||tGO||tCP!=='X')return;tB[i]='X';if(cW('X')){tGO=true;rTTT('🎉 Победа!');return}if(!tB.includes('')){tGO=true;rTTT('🤝 Ничья!');return}tCP='O';rTTT('ИИ думает...');setTimeout(tAI,500)}
+function tAI(){const b=mm(tB,'O').index;tB[b]='O';if(cW('O')){tGO=true;rTTT('😔 ИИ победил!');return}if(!tB.includes('')){tGO=true;rTTT('🤝 Ничья!');return}tCP='X';rTTT('Твой ход (X)')}
+function cW(p){return[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]].some(w=>w.every(i=>tB[i]===p))}
+function mm(b,p){const av=b.map((v,i)=>v===''?i:null).filter(v=>v!==null);if(cW('X'))return{score:-10};if(cW('O'))return{score:10};if(!av.length)return{score:0};const mv=[];for(const i of av){const m={index:i};b[i]=p;const r=mm(b,p==='O'?'X':'O');m.score=r.score;b[i]='';mv.push(m)}let best;if(p==='O'){let bs=-Infinity;for(const m of mv)if(m.score>bs){bs=m.score;best=m}}else{let bs=Infinity;for(const m of mv)if(m.score<bs){bs=m.score;best=m}}return best}
+
+// SNAKE
+const SS=20,SC=20,SR=20;let sn,sf,sd,snd,ss,sgo,ssrt,si=null,ssp=130;
+function initSnake(){stopSnake();sn=[{x:10,y:10},{x:9,y:10},{x:8,y:10}];sd={x:1,y:0};snd={x:1,y:0};ss=0;sgo=false;ssrt=false;ssp=130;pSF();rSn('Нажми ▶️ Старт')}
+function stopSnake(){if(si){clearInterval(si);si=null}}
+function pSF(){while(true){const x=Math.floor(Math.random()*SC),y=Math.floor(Math.random()*SR);if(!sn.some(s=>s.x===x&&s.y===y)){sf={x,y};return}}}
+function rSn(st=''){document.getElementById('gamesContent').innerHTML=`<div class="game-container"><h2>🐍 Змейка</h2><div class="game-info"><div>Счёт: ${ss}</div><div>🏆 ${gRec.snake||0}</div><div>Длина: ${sn.length}</div></div><div class="snake-canvas-wrapper"><canvas id="snakeCanvas" width="${SS*SC}" height="${SS*SR}"></canvas></div><div style="font-size:16px;margin:10px 0;${sgo?'color:var(--error);font-weight:bold':''}">${st}</div><div class="snake-controls"><button class="snake-ctrl-btn up" onclick="sT('up')">▲</button><button class="snake-ctrl-btn left" onclick="sT('left')">◄</button><button class="snake-ctrl-btn down" onclick="sT('down')">▼</button><button class="snake-ctrl-btn right" onclick="sT('right')">►</button></div><button class="game-btn" onclick="stSn()">▶️ ${ssrt?'Рестарт':'Старт'}</button><button class="game-btn" onclick="renderGMenu()" style="background:#666">← Назад</button></div>`;dSn()}
+function dSn(){const cv=document.getElementById('snakeCanvas');if(!cv)return;const c=cv.getContext('2d');c.fillStyle=getComputedStyle(cv).backgroundColor||'#1a1a1a';c.fillRect(0,0,SS*SC,SS*SR);c.strokeStyle='rgba(255,255,255,.03)';for(let i=0;i<=SC;i++){c.beginPath();c.moveTo(i*SS,0);c.lineTo(i*SS,SS*SR);c.stroke()}for(let i=0;i<=SR;i++){c.beginPath();c.moveTo(0,i*SS);c.lineTo(SS*SC,i*SS);c.stroke()}c.fillStyle='#ff4d4d';c.beginPath();c.arc(sf.x*SS+SS/2,sf.y*SS+SS/2,SS/2-2,0,Math.PI*2);c.fill();sn.forEach((s,i)=>{const x=s.x*SS,y=s.y*SS;if(i===0){c.fillStyle=app.accent;c.fillRect(x+1,y+1,SS-2,SS-2);c.fillStyle='#fff';if(sd.x===1){c.fillRect(x+SS-6,y+4,3,3);c.fillRect(x+SS-6,y+SS-7,3,3)}else if(sd.x===-1){c.fillRect(x+3,y+4,3,3);c.fillRect(x+3,y+SS-7,3,3)}else if(sd.y===-1){c.fillRect(x+4,y+3,3,3);c.fillRect(x+SS-7,y+3,3,3)}else{c.fillRect(x+4,y+SS-6,3,3);c.fillRect(x+SS-7,y+SS-6,3,3)}}else{c.fillStyle=app.accent;c.globalAlpha=1-(i/sn.length)*.6;c.fillRect(x+2,y+2,SS-4,SS-4);c.globalAlpha=1}})}
+function stSn(){if(sgo||!ssrt){sn=[{x:10,y:10},{x:9,y:10},{x:8,y:10}];sd={x:1,y:0};snd={x:1,y:0};ss=0;sgo=false;ssp=130;pSF()}ssrt=true;stopSnake();si=setInterval(sLoop,ssp);rSn()}
+function sLoop(){if(sgo){stopSnake();return}sd=snd;const h={x:sn[0].x+sd.x,y:sn[0].y+sd.y};if(h.x<0||h.x>=SC||h.y<0||h.y>=SR||sn.some(s=>s.x===h.x&&s.y===h.y)){sgo=true;stopSnake();if(!gRec.snake||ss>gRec.snake){gRec.snake=ss;localStorage.setItem('ft_games',JSON.stringify(gRec))}rSn('💀 Конец! Счёт: '+ss);return}sn.unshift(h);if(h.x===sf.x&&h.y===sf.y){ss+=10;pSF();if(ss%50===0&&ssp>60){ssp-=10;stopSnake();si=setInterval(sLoop,ssp)}}else sn.pop();dSn();const d=document.querySelectorAll('.game-info div');if(d.length>=3){d[0].innerText='Счёт: '+ss;d[2].innerText='Длина: '+sn.length}}
+function sT(dir){if(!ssrt&&!sgo)stSn();const m={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}};const n=m[dir];if(n.x===-sd.x&&n.y===-sd.y)return;snd=n}
+
+// MEMORY
+let mC,mF,mM,mMv,mL;
+function initMemory(){const e=['🎮','🎯','🎨','🎭','🎪','🎸','🎹','🎺'];mC=[...e,...e].sort(()=>Math.random()-.5);mF=[];mM=new Set();mMv=0;mL=false;rMem()}
+function rMem(){document.getElementById('gamesContent').innerHTML=`<div class="game-container"><h2>🃏 Memory</h2><div class="game-info"><div>Ходы: ${mMv}</div><div>Пары: ${mM.size/2}/8</div></div><div class="memory-board">${mC.map((e,i)=>`<div class="memory-card ${mF.includes(i)||mM.has(i)?'flipped':''} ${mM.has(i)?'matched':''}" onclick="mFl(${i})"><span class="cf">${e}</span></div>`).join('')}</div><button class="game-btn" onclick="initMemory()">🔄 Заново</button><button class="game-btn" onclick="renderGMenu()" style="background:#666">← Назад</button></div>`}
+function mFl(i){if(mL||mF.includes(i)||mM.has(i))return;mF.push(i);rMem();if(mF.length===2){mMv++;mL=true;const[a,b]=mF;if(mC[a]===mC[b]){mM.add(a);mM.add(b);mF=[];mL=false;rMem();if(mM.size===mC.length)setTimeout(()=>alert('🎉 Победа за '+mMv+' ходов!'),300)}else setTimeout(()=>{mF=[];mL=false;rMem()},1000)}}
+
+// HANGMAN
+const hW=['ПРОГРАММА','КОМПЬЮТЕР','ТЕЛЕФОН','ИНТЕРНЕТ','КЛАВИАТУРА','МОНИТОР','АЛГОРИТМ','РАЗРАБОТКА','ПРИЛОЖЕНИЕ','СООБЩЕНИЕ','КОНТАКТ','ПОБЕДА','РЕКОРД'];
+let hWd,hG,hL,hGO;
+function initHang(){hWd=hW[Math.floor(Math.random()*hW.length)];hG=new Set();hL=6;hGO=false;rHang()}
+function rHang(){const wd=hWd.split('').map(l=>hG.has(l)?l:'_').join(' '),al='АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ';let st=hGO?(hL>0?'🎉 Угадал!':'😔 Слово: '+hWd):`Жизни: ${'❤️'.repeat(hL)}`;document.getElementById('gamesContent').innerHTML=`<div class="game-container"><h2>🎯 Виселица</h2><div class="hangman-word">${wd}</div><div style="font-size:16px;margin:15px 0">${st}</div><div class="hangman-letters">${al.split('').map(l=>{const g=hG.has(l),w=hWd.includes(l);return`<button class="letter-btn ${g&&w?'correct':g&&!w?'wrong':''}" onclick="hGu('${l}')" ${g||hGO?'disabled':''}>${l}</button>`}).join('')}</div><button class="game-btn" onclick="initHang()">🔄 Заново</button><button class="game-btn" onclick="renderGMenu()" style="background:#666">← Назад</button></div>`}
+function hGu(l){if(hGO||hG.has(l))return;hG.add(l);if(!hWd.includes(l)){hL--;if(hL<=0)hGO=true}else if(hWd.split('').every(x=>hG.has(x)))hGO=true;rHang()}
+
+// TANKS
+let tkCanvas,tkCtx,tkPlayer,tkEnemies,tkBullets,tkKeys={},tkAnim;
+function initTanks(){
+    const c=document.getElementById('gamesContent');
+    c.innerHTML=`<div class="game-container"><h2>🚜 Танчики</h2><div class="game-info"><div>Убито: <span id="tkScore">0</span></div><div>Жизни: <span id="tkLives">3</span></div></div><canvas id="tkCanvas" width="400" height="400" style="background:#222;border:2px solid var(--border);border-radius:8px"></canvas><div class="mc-controls">WASD - Движение, Пробел - Огонь</div><button class="game-btn" onclick="startTanks()">▶️ Старт</button><button class="game-btn" onclick="renderGMenu()" style="background:#666">← Назад</button></div>`;
+    tkCanvas=document.getElementById('tkCanvas');tkCtx=tkCanvas.getContext('2d');
+    resetTanks();drawTanks();
+}
+function resetTanks(){
+    tkPlayer={x:180,y:350,w:30,h:30,dir:0,speed:3,lives:3};
+    tkEnemies=[];tkBullets=[];tkScore=0;
+    for(let i=0;i<3;i++) tkEnemies.push({x:Math.random()*370,y:Math.random()*100,w:30,h:30,dir:2,speed:1.5});
+}
+function startTanks(){
+    if(tkAnim)cancelAnimationFrame(tkAnim);
+    tkKeys={};resetTanks();
+    window.addEventListener('keydown',e=>tkKeys[e.code]=true);
+    window.addEventListener('keyup',e=>tkKeys[e.code]=false);
+    tkLoop();
+}
+function tkLoop(){
+    if(!document.getElementById('tkCanvas'))return;
+    // Move Player
+    if(tkKeys['KeyW']&&tkPlayer.y>0)tkPlayer.y-=tkPlayer.speed;
+    if(tkKeys['KeyS']&&tkPlayer.y<370)tkPlayer.y+=tkPlayer.speed;
+    if(tkKeys['KeyA']&&tkPlayer.x>0){tkPlayer.x-=tkPlayer.speed;tkPlayer.dir=3;}
+    if(tkKeys['KeyD']&&tkPlayer.x<370){tkPlayer.x+=tkPlayer.speed;tkPlayer.dir=1;}
+    if(tkKeys['Space']){
+        tkBullets.push({x:tkPlayer.x+15,y:tkPlayer.y,vx:0,vy:-5,owner:'p'});
+        tkKeys['Space']=false;
+    }
+    // Move Enemies
+    tkEnemies.forEach(e=>{
+        if(Math.random()<0.02)e.dir=Math.floor(Math.random()*4);
+        if(e.dir===0&&e.y>0)e.y-=e.speed;
+        if(e.dir===1&&e.x<370)e.x+=e.speed;
+        if(e.dir===2&&e.y<370)e.y+=e.speed;
+        if(e.dir===3&&e.x>0)e.x-=e.speed;
+        if(Math.random()<0.01)tkBullets.push({x:e.x+15,y:e.y+30,vx:0,vy:5,owner:'e'});
+    });
+    // Move Bullets
+    tkBullets.forEach((b,i)=>{
+        b.x+=b.vx;b.y+=b.vy;
+        if(b.y<0||b.y>400||b.x<0||b.x>400)tkBullets.splice(i,1);
+    });
+    // Collisions
+    tkBullets.forEach((b,bi)=>{
+        if(b.owner==='p'){
+            tkEnemies.forEach((e,ei)=>{
+                if(b.x>e.x&&b.x<e.x+30&&b.y>e.y&&b.y<e.y+30){
+                    tkEnemies.splice(ei,1);tkScore++;tkBullets.splice(bi,1);
+                    tkEnemies.push({x:Math.random()*370,y:Math.random()*100,w:30,h:30,dir:2,speed:1.5});
+                }
+            });
+        } else {
+            if(b.x>tkPlayer.x&&b.x<tkPlayer.x+30&&b.y>tkPlayer.y&&b.y<tkPlayer.y+30){
+                tkPlayer.lives--;tkBullets.splice(bi,1);
+                if(tkPlayer.lives<=0){alert('Game Over! Score: '+tkScore);resetTanks();}
+            }
+        }
+    });
+    drawTanks();
+    document.getElementById('tkScore').innerText=tkScore;
+    document.getElementById('tkLives').innerText=tkPlayer.lives;
+    tkAnim=requestAnimationFrame(tkLoop);
+}
+function drawTanks(){
+    tkCtx.clearRect(0,0,400,400);
+    // Player
+    tkCtx.fillStyle='#4a90e2';tkCtx.fillRect(tkPlayer.x,tkPlayer.y,30,30);
+    // Enemies
+    tkCtx.fillStyle='#f44336';tkEnemies.forEach(e=>tkCtx.fillRect(e.x,e.y,30,30));
+    // Bullets
+    tkCtx.fillStyle='#ffeb3b';tkBullets.forEach(b=>tkCtx.fillRect(b.x-2,b.y-2,4,4));
+}
+
+// MINECRAFT (Three.js)
+let mcScene,mcCamera,mcRenderer,mcBlocks=[],mcRaycaster,mcMouse;
+let mcMoveForward=false,mcMoveBackward=false,mcMoveLeft=false,mcMoveRight=false;
+let mcVelocity=new THREE.Vector3(),mcDirection=new THREE.Vector3();
+let mcPrevTime=performance.now();
+
+function initMinecraft(){
+    const c=document.getElementById('gamesContent');
+    c.innerHTML=`<div class="game-container" style="max-width:800px"><h2>🧱 Майнкрафт</h2><canvas id="mcCanvas"></canvas><div class="mc-controls">WASD - Ходить, Мышь - Обзор, ЛКМ - Ломать, ПКМ - Ставить (Shift+ЛКМ)</div><button class="game-btn" onclick="startMinecraft()">▶️ Играть (Кликни для захвата мыши)</button><button class="game-btn" onclick="renderGMenu()" style="background:#666">← Назад</button></div>`;
+    
+    const canvas=document.getElementById('mcCanvas');
+    mcScene=new THREE.Scene();mcScene.background=new THREE.Color(0x87CEEB);
+    mcCamera=new THREE.PerspectiveCamera(75,canvas.clientWidth/canvas.clientHeight,0.1,1000);
+    mcRenderer=new THREE.WebGLRenderer({canvas});mcRenderer.setSize(canvas.clientWidth,canvas.clientHeight);
+    
+    // Light
+    const light=new THREE.HemisphereLight(0xffffff,0x444444,1);mcScene.add(light);
+    
+    // Floor
+    const floorGeo=new THREE.PlaneGeometry(100,100);
+    const floorMat=new THREE.MeshStandardMaterial({color:0x4caf50});
+    const floor=new THREE.Mesh(floorGeo,floorMat);floor.rotation.x=-Math.PI/2;mcScene.add(floor);
+    
+    // Blocks
+    const boxGeo=new THREE.BoxGeometry(1,1,1);
+    const boxMat=new THREE.MeshStandardMaterial({color:0x8B4513}); // Dirt
+    
+    // Add some random blocks
+    for(let i=0;i<20;i++){
+        const mesh=new THREE.Mesh(boxGeo,boxMat);
+        mesh.position.set(Math.floor(Math.random()*20-10),0.5,Math.floor(Math.random()*20-10));
+        mcScene.add(mesh);mcBlocks.push(mesh);
+    }
+    
+    mcCamera.position.y=2;
+    mcRaycaster=new THREE.Raycaster();mcMouse=new THREE.Vector2();
+    
+    // Controls
+    canvas.requestPointerLock=canvas.requestPointerLock||canvas.mozRequestPointerLock;
+    canvas.addEventListener('click',()=>canvas.requestPointerLock());
+    document.addEventListener('pointerlockchange',()=>{
+        if(document.pointerLockElement===canvas)startMcControls();
+    });
+    document.addEventListener('mousemove',onMcMouseMove);
+    document.addEventListener('mousedown',onMcClick);
+    
+    animateMc();
+}
+
+function startMcControls(){
+    document.addEventListener('keydown',onMcKeyDown);
+    document.addEventListener('keyup',onMcKeyUp);
+}
+function onMcKeyDown(e){
+    if(e.code==='KeyW')mcMoveForward=true;
+    if(e.code==='KeyS')mcMoveBackward=true;
+    if(e.code==='KeyA')mcMoveLeft=true;
+    if(e.code==='KeyD')mcMoveRight=true;
+}
+function onMcKeyUp(e){
+    if(e.code==='KeyW')mcMoveForward=false;
+    if(e.code==='KeyS')mcMoveBackward=false;
+    if(e.code==='KeyA')mcMoveLeft=false;
+    if(e.code==='KeyD')mcMoveRight=false;
+}
+let mcYaw=0,mcPitch=0;
+function onMcMouseMove(e){
+    if(document.pointerLockElement===document.getElementById('mcCanvas')){
+        mcYaw-=e.movementX*0.002;
+        mcPitch-=e.movementY*0.002;
+        mcPitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,mcPitch));
+        mcCamera.rotation.order='YXZ';
+        mcCamera.rotation.y=mcYaw;
+        mcCamera.rotation.x=mcPitch;
+    }
+}
+function onMcClick(e){
+    if(document.pointerLockElement!==document.getElementById('mcCanvas'))return;
+    mcRaycaster.setFromCamera(new THREE.Vector2(0,0),mcCamera);
+    const intersects=mcRaycaster.intersectObjects(mcBlocks.concat(mcScene.children.filter(o=>o.geometry&&o.geometry.type==='PlaneGeometry')));
+    if(intersects.length>0){
+        const hit=intersects[0];
+        if(e.button===0){ // Left Click - Remove (unless Shift)
+             if(hit.object.geometry.type==='BoxGeometry'){
+                 mcScene.remove(hit.object);
+                 mcBlocks=mcBlocks.filter(b=>b!==hit.object);
+             } else if(e.shiftKey) { // Add block
+                 const boxGeo=new THREE.BoxGeometry(1,1,1);
+                 const boxMat=new THREE.MeshStandardMaterial({color:0x8B4513});
+                 const mesh=new THREE.Mesh(boxGeo,boxMat);
+                 mesh.position.copy(hit.point).add(hit.face.normal.multiplyScalar(0.5)).floor().addScalar(0.5);
+                 mcScene.add(mesh);mcBlocks.push(mesh);
+             }
+        } else if(e.button===2){ // Right Click - Add
+             const boxGeo=new THREE.BoxGeometry(1,1,1);
+             const boxMat=new THREE.MeshStandardMaterial({color:0x8B4513});
+             const mesh=new THREE.Mesh(boxGeo,boxMat);
+             mesh.position.copy(hit.point).add(hit.face.normal.multiplyScalar(0.5)).floor().addScalar(0.5);
+             mcScene.add(mesh);mcBlocks.push(mesh);
+        }
+    }
+}
+function animateMc(){
+    if(!document.getElementById('mcCanvas'))return;
+    requestAnimationFrame(animateMc);
+    const time=performance.now();
+    const delta=(time-mcPrevTime)/1000;
+    mcVelocity.x-=mcVelocity.x*10.0*delta;
+    mcVelocity.z-=mcVelocity.z*10.0*delta;
+    mcDirection.z=Number(mcMoveForward)-Number(mcMoveBackward);
+    mcDirection.x=Number(mcMoveRight)-Number(mcMoveLeft);
+    mcDirection.normalize();
+    if(mcMoveForward||mcMoveBackward)mcVelocity.z-=mcDirection.z*10.0*delta;
+    if(mcMoveLeft||mcMoveRight)mcVelocity.x-=mcDirection.x*10.0*delta;
+    mcCamera.translateX(-mcVelocity.x*delta);
+    mcCamera.translateZ(-mcVelocity.z*delta);
+    mcRenderer.render(mcScene,mcCamera);
+    mcPrevTime=time;
+}
+
+// ============================================================
+// KEYBOARD
+// ============================================================
+document.addEventListener('keydown',e=>{
+    if(document.getElementById('gamesPanel').style.display==='flex'&&document.getElementById('gamesTitle').innerText.includes('Змейка')){const m={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};if(m[e.key]){e.preventDefault();sT(m[e.key])}}
+    if(e.key==='Escape'&&curCall)endCall();
+});
+document.getElementById('msgInput').addEventListener('keypress',e=>{if(e.key==='Enter')sendMsg()});
+document.getElementById('regPhone').addEventListener('keypress',e=>{if(e.key==='Enter')completeReg()});
+
+// ============================================================
+// INIT
+// ============================================================
+setTimeout(()=>{const s=document.getElementById('splash');if(s)s.style.display='none'},3500);
+applyApp();
+if(checkReg()){
+    renderChatList();
+    initPeer(); 
+}
+</script>
+</body>
+</html>
